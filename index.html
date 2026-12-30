@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fichas de Poker</title>
+<meta name="claude:search" content="Substitui as fichas numa partida presencial de Texas Hold'em com um único celular. Controla apostas, blinds, dealer, potes paralelos e vencedores. Botões grandes e fichas coloridas, em português.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fichas">
+<style>
+:root{--bg:#eef2ef;--fg:#14201a;--card:#fff;--mut:#5d6b63;--ac:#12633f;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1a14;--fg:#eef4f0;--card:#1b2b22;--mut:#9db0a5;--ac:#27935f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1a14;--fg:#eef4f0;--card:#1b2b22;--mut:#9db0a5;--ac:#27935f;color-scheme:dark}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;min-height:100%;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:17px/1.35 -apple-system,system-ui,sans-serif;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+main{width:100%;max-width:430px;margin:auto;flex:1;display:flex;flex-direction:column;gap:10px;padding:10px 14px}
+h1,h2,h3,p{margin:0}h1{font-size:30px}
+button,input,select{font:inherit;color:var(--fg);background:var(--card);border:0;border-radius:14px;min-height:52px;padding:8px 12px}
+input,select{width:100%;-webkit-user-select:text;user-select:text}
+button{font-weight:600;cursor:pointer}button:disabled{opacity:.35}
+.pri{background:var(--ac);color:#fff}.bad{color:#e0484d}
+header,.row{display:flex;gap:8px;align-items:center}
+header{justify-content:space-between;text-align:center}header button{min-height:44px;font-size:15px}
+.row span{flex:1}
+.mut,small{color:var(--mut)}
+.g2,.g3,.g4{display:grid;gap:8px;grid-template-columns:1fr 1fr}
+.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr);text-align:center}
+.g3 div{background:var(--card);border-radius:14px;padding:8px;text-align:center}.g3 b{display:block;font-size:24px}
+.pot{text-align:center}.pot b{display:block;font-size:44px;line-height:1.1;font-variant-numeric:tabular-nums}
+.chip,.dot{border-radius:50%;background:var(--k);color:#fff;border:5px dashed #fffc;font-weight:800}
+.chip{aspect-ratio:1;padding:0;font-size:24px}.chip small{display:block;color:#fff;font-size:12px}
+.dot{display:inline-grid;place-items:center;width:48px;height:48px;margin-bottom:4px}
+.c5{--k:#c0302c}.c10{--k:#1c5fc4}.c20{--k:#14874a}.c50{--k:#1d1d22}
+.grow{flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px;text-align:center}
+.big{min-height:76px;font-size:21px}
+.nav button{min-height:40px;padding:4px;font-size:15px}
+.box{background:var(--card);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.cards{display:flex;gap:6px;justify-content:center}
+.cd{width:46px;height:62px;border-radius:7px;border:1px solid #aaa;background:#fff;color:#16161a;display:grid;place-content:center;text-align:center;font:700 18px/1.15 system-ui}
+.r{color:#c0201c}.dim{opacity:.35}.slot{background:none;border:2px dashed var(--mut)}.new{background:var(--ac);border:3px solid var(--fg)}
+.stick{position:sticky;bottom:env(safe-area-inset-bottom,0px)}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+const V=[50,20,10,5],ST=['Pré-flop','Flop','Turn','River'],$=s=>document.querySelector(s);
+const sum=c=>V.reduce((t,v)=>t+v*c[v],0), cnt=c=>V.reduce((t,v)=>t+c[v],0);
+const add=(c,a)=>V.forEach(v=>{const k=Math.floor(a/v);c[v]+=k;a-=k*v});
+// paga com as fichas do jogador; troca uma maior quando falta valor exato
+function pay(c,a){V.forEach(v=>{const k=Math.min(c[v],Math.floor(a/v));c[v]-=k;a-=k*v});if(!a)return false;const v=[10,20,50].find(v=>v>a&&c[v]);c[v]--;add(c,v-a);return true}
+const esc=s=>String(s).replace(/[&<>"]/g,x=>'&#'+x.charCodeAt(0)+';');
+const B=(a,t,cl='',off,i='')=>`<button data-a="${a}" data-i="${i}" class="${cl}" ${off?'disabled':''}>${t}</button>`;
+
+let S={v:'setup',cfg:{names:['','','',''],c:{5:10,10:10,20:5,50:5},mins:15,lv:'5/10, 10/20, 15/30, 25/50, 50/100, 75/150, 100/200, 150/300, 200/400'}},H=[],pend=0,arm='',sel=[],menu=false,wl,help='';
+try{const d=JSON.parse(localStorage.getItem('fichas'));if(d){S=d.S;H=d.H;if(S.v=='turn')S.v='pass'}}catch(e){}
+const save=()=>{try{localStorage.setItem('fichas',JSON.stringify({S,H}))}catch(e){}};
+const push=()=>{H.push(JSON.stringify(S));if(H.length>50)H.shift()};
+
+const player=n=>({n,c:{...S.cfg.c},bet:0,tot:0,in:false,out:false,seen:null,leave:false});
+const st=p=>sum(p.c), live=()=>S.P.filter(p=>p.in), able=()=>live().filter(st);
+const pot=()=>S.P.reduce((t,p)=>t+p.tot,0);
+function call(p){let t=S.cur;if(able().length<2)t=Math.max(0,...live().filter(q=>q!==p).map(q=>q.bet));return Math.max(0,t-p.bet)}
+function next(from,test){const n=S.P.length;for(let k=1;k<=n;k++){const i=(from+k)%n;if(test(S.P[i]))return i}return null}
+const needs=p=>p.in&&st(p)>0&&(call(p)>0||(p.seen===null&&able().length>1));
+const alive=p=>!p.out;
+const canRaise=p=>able().length>1&&(p.seen===null||S.cur-p.seen>=S.minR);
+function put(p,a){a=Math.min(a,st(p));if(pay(p.c,a))S.note='Fichas trocadas automaticamente';p.bet+=a;p.tot+=a}
+function level(){let L=S.cfg.lv.split(',').map(x=>x.split('/').map(n=>Math.round(n/5)*5)).filter(x=>x[0]>0&&x[1]>0);if(!L.length)L=[[5,10]];return[L,Math.min(L.length-1,Math.floor((Date.now()-S.t0)/(S.cfg.mins*60000)))]}
+
+function startHand(){
+ S.P.forEach(p=>{if(p.leave||!st(p))p.out=true;p.bet=p.tot=0;p.seen=null;p.in=!p.out});
+ sel=[];
+ if(live().length<2){S.v='win';return}
+ const[L,i]=level();[S.sbv,S.bbv]=L[i];
+ const nx=i=>next(i,alive),duo=live().length==2;
+ if(S.hand){ // regra do "dead button" (TDA); com 2, dealer é o small blind
+  const bb=nx(S.bb);
+  if(duo)S.d=S.sb=nx(bb);else{S.d=S.sb;S.sb=S.bb}
+  S.bb=bb;
+ }else{S.d=nx(-1);S.sb=duo?S.d:nx(S.d);S.bb=nx(S.sb)}
+ S.hand++;S.street=0;S.cur=S.minR=S.bbv;S.note=S.last='';
+ if(alive(S.P[S.sb]))put(S.P[S.sb],S.sbv);
+ put(S.P[S.bb],S.bbv);
+ S.turn=S.bb;advance();
+}
+function advance(){
+ if(live().length==1){const w=live()[0],a=pot();add(w.c,a);S.P.forEach(p=>p.tot=0);S.msg=[`${esc(w.n)} leva ${a}`];S.v='end';return}
+ const i=next(S.turn,needs);
+ if(i!==null){S.turn=i;S.v='pass';return}
+ if(S.street==3){S.v='show';return}
+ S.street++;S.P.forEach(p=>{p.bet=0;p.seen=null});S.cur=0;S.minR=S.bbv;S.v='board';
+}
+function act(a){
+ push();const p=S.P[S.turn],c=call(p),before=p.tot;S.note='';
+ if(a=='fold')p.in=false;
+ else{
+  if(a=='call')put(p,c);
+  if(a=='raise')put(p,pend);
+  if(a=='allin')put(p,st(p));
+  if(p.bet>S.cur){if(p.bet-S.cur>=S.minR)S.minR=p.bet-S.cur;S.cur=p.bet}
+  p.seen=S.cur;
+ }
+ S.last=`${esc(p.n)}: ${{fold:'desistiu',check:'passou',call:'pagou '+(p.tot-before),raise:'apostou até '+p.bet,allin:'all-in'}[a]}`;
+ advance();
+}
+function pots(){
+ let prev=0;const r=[...new Set(live().map(p=>p.tot))].sort((a,b)=>a-b).map(L=>{
+  const amt=S.P.reduce((t,p)=>t+Math.min(p.tot,L)-Math.min(p.tot,prev),0);prev=L;
+  return{amt,el:S.P.map((p,i)=>p.in&&p.tot>=L?i:-1).filter(i=>i>=0)}}).filter(o=>o.amt);
+ if(r.length)r[r.length-1].amt+=S.P.reduce((t,p)=>t+Math.max(0,p.tot-prev),0);
+ return r;
+}
+function award(){
+ const n=S.P.length,dist=i=>(i-S.d-1+2*n)%n;
+ S.msg=pots().map((o,k)=>{
+  const w=[...(o.el.length==1?o.el:sel[k])].sort((a,b)=>dist(a)-dist(b)); // ficha ímpar: 1º à esquerda do dealer
+  const base=Math.floor(o.amt/5/w.length)*5;let r=o.amt-base*w.length;
+  const txt=w.map(i=>{const x=base+(r>0?5:0);r-=5;add(S.P[i].c,x);return`${esc(S.P[i].n)} +${x}`});
+  return`${o.el.length==1?'Devolvido / sem disputa':k?'Pote paralelo '+k:'Pote principal'}: ${txt.join(', ')}`;
+ });
+ S.P.forEach(p=>p.tot=0);S.v='end';
+}
+const role=i=>[i==S.d&&'Dealer',i==S.sb&&'SB',i==S.bb&&'BB'].filter(x=>x).join(', ');
+const seat=i=>S.P[i].out?'vago':esc(S.P[i].n);
+const stacks=()=>S.P.filter(alive).map(p=>`<div class="row"><span>${esc(p.n)}</span><b>${st(p)||'eliminado'}</b></div>`).join('');
+
+const card=(c,dim)=>{const s=c.slice(-1);return`<i class="cd${'♥♦'.includes(s)?' r':''}${dim?' dim':''}">${c.slice(0,-1)}<br>${s}&#xFE0E;</i>`};
+const board=(n,from)=>`<div class="cards">${[0,1,2,3,4].map(k=>`<i class="cd ${k>=n?'slot':k>=from?'new':''}"></i>`).join('')}</div>`;
+const HANDS=[['Royal flush','A♠ K♠ Q♠ J♠ 10♠',5,'10 ao Ás, mesmo naipe'],['Straight flush','9♥ 8♥ 7♥ 6♥ 5♥',5,'Sequência do mesmo naipe'],['Quadra','Q♠ Q♥ Q♦ Q♣ 4♠',4,'4 cartas iguais'],['Full house','K♠ K♥ K♦ 7♣ 7♠',5,'Trinca + par'],['Flush','A♦ J♦ 8♦ 6♦ 2♦',5,'5 do mesmo naipe'],['Sequência','10♠ 9♥ 8♦ 7♣ 6♠',5,'5 em ordem'],['Trinca','8♠ 8♥ 8♦ K♣ 3♠',3,'3 cartas iguais'],['Dois pares','J♠ J♦ 5♣ 5♥ A♠',4,'2 pares'],['Um par','10♥ 10♣ A♦ 7♠ 3♥',2,'2 cartas iguais'],['Carta alta','A♠ J♦ 8♣ 5♥ 2♠',1,'Nada acima']];
+const ROUNDS=[['Pré-flop',0,0,'Cada um recebe 2 cartas fechadas. Small e big blind pagam a aposta obrigatória. Começa quem está à esquerda do big blind (com 2 jogadores, o dealer).'],['Flop',3,0,'Queimem 1 carta (descartem sem olhar) e abram 3 na mesa. Começa o primeiro ativo à esquerda do dealer.'],['Turn',4,3,'Queimem 1 e abram a 4ª carta. Nova rodada de apostas.'],['River',5,4,'Queimem 1 e abram a 5ª. Última rodada de apostas.'],['Showdown',5,5,'Mostrem as cartas. Vale a melhor mão de 5 entre as 2 suas e as 5 da mesa.']];
+const nav=()=>`<div class="g3 nav">${[['m','♠&#xFE0E; Mãos'],['r','Rodadas'],['d','Dicas']].map(([k,t])=>B('help',t,help==k?'pri':'',0,k)).join('')}</div>`;
+function guide(){
+ if(help=='m')return`<h2>Da mais forte à mais fraca</h2>`+HANDS.map(([t,cs,n,d],k)=>`<div class="box"><span><b>${k+1}. ${t}</b> <small>${d}</small></span><div class="cards">${cs.split(' ').map((c,j)=>card(c,j>=n)).join('')}</div></div>`).join('')+`<p class="mut">Mesma combinação: vencem as cartas mais altas; depois, as cartas que sobram (kickers). Naipes não desempatam. O Ás também vale 1 em A-2-3-4-5.</p>`;
+ if(help=='r'){const now=['pass','turn','board','show'].includes(S.v)?(S.v=='show'?4:S.street):-1;return`<p class="mut">Em verde: cartas que abrem na rodada.</p>`+ROUNDS.map(([t,n,f,d],k)=>`<div class="box"><b>${t}${k==now?' (agora)':''}</b>${board(n,f)}<small>${d}</small></div>`).join('')}
+ const li=a=>`<div class="box">${a.map(x=>`<p>${x}</p>`).join('')}</div>`;
+ return`<h3>Jogadas</h3>`+li(['<b>Passar</b> (check): segue sem pagar, se não houver aposta a cobrir.','<b>Pagar</b> (call): iguala a aposta.','<b>Apostar / Aumentar</b>: coloca mais; os outros precisam cobrir.','<b>Desistir</b> (fold): sai da mão e perde o que já colocou.','<b>All-in</b>: aposta tudo.'])+`<h3>Termos</h3>`+li(['<b>Dealer</b>: marca a posição e muda a cada mão.','<b>SB / BB</b>: apostas obrigatórias (small e big blind).','<b>Pote paralelo</b>: quem foi de all-in só disputa o que conseguiu cobrir.'])+`<h3>Para começar bem</h3>`+li(['Mãos iniciais fortes: AA, KK, QQ, JJ, AK e AQ.','Desistir é normal. Jogue poucas mãos fracas.','Ser um dos últimos a agir é vantagem.','Espere sua vez e não comente suas cartas durante a mão.'])+B('tips',`Dicas durante a jogada: ${S.cfg.tips===false?'desligadas':'ligadas'}`);
+}
+function setup(){
+ const C=S.cfg,N=C.names;
+ return`<h1>Fichas de Poker</h1><p class="mut">Jogadores na ordem da mesa, em sentido horário. O primeiro começa como dealer.</p>`+
+ N.map((n,k)=>`<div class="row"><input data-k="n" data-i="${k}" value="${esc(n)}" placeholder="Jogador ${k+1}">${B('up','↑','',!k,k)}${B('del','✕','',N.length<5,k)}</div>`).join('')+
+ B('addn','+ Jogador','',N.length>11)+
+ `<h3>Fichas por jogador</h3><div class="g4">${[5,10,20,50].map(v=>`<label><span class="dot c${v}">${v}</span><input type="number" inputmode="numeric" data-k="c" data-i="${v}" value="${C.c[v]}"></label>`).join('')}</div>
+ <label>Valor total por jogador<input type="number" inputmode="numeric" data-k="t" id="tot" value="${sum(C.c)}"></label><p class="mut" id="cnt">${cnt(C.c)} fichas</p>
+ <label>Minutos por nível de blind<input type="number" inputmode="numeric" data-k="m" value="${C.mins}"></label>
+ <label>Níveis (small/big, separados por vírgula)<input data-k="l" value="${esc(C.lv)}"></label>`+B('start','Começar partida','pri big');
+}
+function table(){
+ const full=S.P.filter(p=>!p.out&&!p.leave).length>11;
+ return`<h2>Mesa</h2><p class="mut">Mudanças valem a partir da próxima mão.</p>`+
+ S.P.map((p,i)=>p.out?'':`<div class="row"><span>${esc(p.n)} <small>${st(p)}${p.leave?' (vai sair)':''}</small></span>${B('leave',p.leave?'Manter':'Remover','',0,i)}</div>`).join('')+
+ `<h3>Novo jogador</h3><input id="nn" placeholder="Nome"><label>Senta depois de<select id="after">${S.P.map((p,i)=>p.out?'':`<option value="${i}">${esc(p.n)}</option>`).join('')}</select></label>`+
+ B('join','Adicionar','pri',full)+B('menu','Voltar ao jogo')+B('new',arm=='new'?'Toque de novo para apagar tudo':'Nova partida','bad');
+}
+function turn(){
+ const p=S.P[S.turn],c=call(p),s=st(p),to=p.bet+pend,cr=canRaise(p);
+ const left={...p.c};pay(left,pend);
+ const ok=cr&&pend>0&&to>S.cur&&(to-S.cur>=S.minR||pend==s), verb=S.cur?'Aumentar':'Apostar';
+ const side=able().length<live().length?`<small>${pots().map((o,k)=>`${k?'Paralelo':'Principal'} ${o.amt} (${o.el.map(seat).join(', ')})`).join('<br>')}</small>`:'';
+ return`<div class="pot"><small>${ST[S.street]}, pote</small><b>${pot()}</b>${side}</div>
+ <h2>${esc(p.n)} <small>${role(S.turn)}</small></h2>
+ <div class="g3"><div><small>Saldo</small><b>${s-pend}</b></div><div><small>Para pagar</small><b>${Math.min(c,s)}</b></div><div><small>Colocando</small><b>${pend}</b></div></div>
+ <div class="g4">${[5,10,20,50].map(v=>B('chip',`${v}<small>${left[v]?'×'+left[v]:'troca'}</small>`,'chip c'+v,!cr||pend+v>s,v)).join('')}</div>
+ <div class="row"><span class="mut">${cr?`Mínimo para ${verb.toLowerCase()}: colocar ${Math.min(s,S.cur+S.minR-p.bet)}`:'Aumento não permitido agora'}</span>${B('clear','Limpar','',!pend)}</div>
+ ${S.cfg.tips===false?'':`<p class="mut">${!c?'Dica: passar é de graça, não precisa desistir.':c>=s?'Dica: para continuar, só indo de all-in.':`Dica: para continuar, pague ${c}. Com cartas fracas, desista.`}</p>`}
+ <div class="g2">${B('fold',arm=='fold'?(c?'Confirmar desistência':'Desistir mesmo podendo passar?'):'Desistir','big bad')}${B('check','Passar','big',c>0)}
+ ${B('call',c?'Pagar '+Math.min(c,s):'Pagar','big pri',!c)}${B('raise',pend?`${verb} ${S.cur?'para ':''}${to}`:verb,'big pri',!ok)}</div>
+ ${B('allin',arm=='allin'?'Confirmar All-in de '+s:'All-in '+s,'big',!(cr||s<=c))}`;
+}
+function view(){
+ if(S.v=='pass'){const p=S.P[S.turn];return`<div class="grow"><p class="mut">Mão ${S.hand}, ${ST[S.street]}, pote ${pot()}</p><h1>Passe para<br>${esc(p.n)}</h1><p>Dealer: ${seat(S.d)}<br>Small blind: ${seat(S.sb)}<br>Big blind: ${seat(S.bb)}</p><p class="mut">${S.last||'Nova mão: distribuam as cartas'}<br>${S.note}</p></div><button id="go" data-a="go" class="pri big" disabled>Sou ${esc(p.n)}, começar</button>`}
+ if(S.v=='turn')return turn();
+ if(S.v=='board')return`<div class="grow"><p class="mut">${S.last}<br>${S.note}</p><h1>Queimem 1 carta e virem o ${ST[S.street]}</h1>${board(S.street+2,S.street==1?0:S.street+1)}<p>${S.street==1?'3 cartas':'1 carta'} na mesa. Pote ${pot()}.</p></div>${B('board','Cartas viradas','pri big')}`;
+ if(S.v=='show'){const P=pots();return`<h1>Showdown</h1><p class="mut">Mostrem as cartas e toquem no vencedor de cada pote. Em empate, marquem todos.</p>`+
+  P.map((o,k)=>`<h3>${k?'Pote paralelo '+k:'Pote principal'}: ${o.amt}</h3>`+(o.el.length==1?`<p>Vai para ${seat(o.el[0])}</p>`:`<div class="g2">${o.el.map(i=>B('sel',seat(i),(sel[k]||[]).includes(i)?'pri':'',0,k+'_'+i)).join('')}</div>`)).join('')+
+  B('award','Distribuir potes','pri big',P.some((o,k)=>o.el.length>1&&!(sel[k]||[]).length))}
+ if(S.v=='end')return`<h1>Fim da mão ${S.hand}</h1>${S.msg.map(m=>`<p><b>${m}</b></p>`).join('')}${stacks()}${B('next','Próxima mão','pri big')}`;
+ const w=S.P.find(p=>!p.out&&st(p));return`<div class="grow"><h1>${w?esc(w.n):''} venceu!</h1></div>${B('next','Continuar (após adicionar jogador)')}${B('new',arm=='new'?'Toque de novo para confirmar':'Nova partida','pri big')}`;
+}
+function tick(){
+ const e=$('#tm');if(!e)return;
+ const[L,i]=level(),[a,b]=L[i],s=Math.max(0,Math.ceil((S.cfg.mins*60000*(i+1)-(Date.now()-S.t0))/1000));
+ e.innerHTML=`<b>Blinds ${S.sbv}/${S.bbv}</b><br><small>${a!=S.sbv||b!=S.bbv?`próxima mão ${a}/${b}`:i<L.length-1?`sobe em ${s/60|0}:${String(s%60).padStart(2,'0')}`:'nível máximo'}</small>`;
+}
+function render(){
+ $('#app').innerHTML=help?nav()+guide()+B('close','Voltar','pri big stick'):S.v=='setup'?nav()+setup():`<header>${B('undo','↶ Desfazer','',!H.length)}<div id="tm"></div>${B('menu','Mesa')}</header>`+nav()+(menu?table():view());
+ save();tick();
+ const g=$('#go');if(g)setTimeout(()=>g.disabled=false,600);
+}
+async function wake(){try{if(!wl||wl.released)wl=await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake()});
+document.addEventListener('click',e=>{
+ wake();
+ const b=e.target.closest('[data-a]');if(!b||b.disabled)return;
+ const a=b.dataset.a,i=+b.dataset.i,N=S.cfg.names;
+ if(['fold','allin','new'].includes(a)&&arm!=a){arm=a;render();return}
+ arm='';
+ if(a=='help'){help=help==b.dataset.i?'':b.dataset.i;scrollTo(0,0)}
+ if(a=='close'){help='';scrollTo(0,0)}
+ if(a=='tips')S.cfg.tips=S.cfg.tips===false;
+ if(a=='addn')N.push('');
+ if(a=='del')N.splice(i,1);
+ if(a=='up')[N[i-1],N[i]]=[N[i],N[i-1]];
+ if(a=='start'){if(!sum(S.cfg.c))return;S={v:'',cfg:S.cfg,t0:Date.now(),hand:0};S.P=N.map((n,k)=>player(n.trim()||'Jogador '+(k+1)));H=[];startHand()}
+ if(a=='undo'){S=JSON.parse(H.pop());if(S.v=='turn')S.v='pass';menu=false;pend=0;sel=[]}
+ if(a=='menu')menu=!menu;
+ if(a=='go'){S.v='turn';pend=0}
+ if(a=='chip')pend+=i;
+ if(a=='clear')pend=0;
+ if(['fold','check','call','raise','allin'].includes(a)){act(a);pend=0}
+ if(a=='board'){S.turn=S.d;advance()}
+ if(a=='sel'){const[k,j]=b.dataset.i.split('_').map(Number),l=sel[k]||[];sel[k]=l.includes(j)?l.filter(x=>x!=j):[...l,j]}
+ if(a=='award'){push();award()}
+ if(a=='next'){push();startHand()}
+ if(a=='leave'){push();S.P[i].leave=!S.P[i].leave}
+ if(a=='join'){const n=$('#nn').value.trim();if(!n)return;push();const at=+$('#after').value+1;
+  S.P.splice(at,0,player(n));['d','sb','bb','turn'].forEach(k=>{if(S[k]>=at)S[k]++});sel=[];menu=false}
+ if(a=='new'){S={v:'setup',cfg:S.cfg};H=[];menu=false}
+ render();
+});
+document.addEventListener('input',e=>{
+ const{k,i}=e.target.dataset,v=e.target.value,C=S.cfg;
+ if(k=='n')C.names[i]=v;
+ if(k=='l')C.lv=v;
+ if(k=='m')C.mins=Math.max(1,+v||15);
+ if(k=='c'){C.c[i]=Math.max(0,Math.floor(+v||0));$('#tot').value=sum(C.c);$('#cnt').textContent=cnt(C.c)+' fichas'}
+ save();
+});
+document.addEventListener('change',e=>{
+ if(e.target.dataset.k!='t')return;
+ const c=S.cfg.c,T=Math.max(0,Math.round(e.target.value/5)*5),old=sum(c);
+ V.forEach(v=>c[v]=old?Math.floor(c[v]*T/old):0);add(c,T-sum(c));
+ e.target.value=T;V.forEach(v=>$(`[data-k="c"][data-i="${v}"]`).value=c[v]);$('#cnt').textContent=cnt(c)+' fichas';save();
+});
+setInterval(tick,1000);
+render();
+</script>
+</body>
+</html>
